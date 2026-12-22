@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { PaidBagCleanup } from "@/components/paid-bag-cleanup";
 import type { Metadata } from "next";
-import { getCheckoutStatus } from "@/lib/payment";
+import { cloverStatus } from "@/lib/clover";
 export const metadata: Metadata = { title: "Payment status | KUEST", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 export default async function Success({ searchParams }: { searchParams: Promise<{ session_id?: string | string[] }> }) {
   const { session_id } = await searchParams;
-  const status = await getCheckoutStatus(typeof session_id === "string" ? session_id : undefined);
+  const status = await cloverStatus(typeof session_id === "string" ? session_id : undefined);
   const copy = {
     paid: ["Payment confirmed", "Thank you for your purchase. Please wait for KUEST to confirm when your order is ready for pickup."],
     pending: ["Payment processing", "Your payment has not been confirmed yet. Please avoid paying again and check with KUEST before collecting your order."],

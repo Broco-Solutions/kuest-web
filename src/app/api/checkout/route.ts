@@ -1,3 +1,2 @@
-import { createCheckout } from "@/lib/checkout";
+export { createCloverCheckout as POST } from "@/lib/clover";
 export const runtime = "nodejs";
-export async function POST(request: Request) { return createCheckout(request); }

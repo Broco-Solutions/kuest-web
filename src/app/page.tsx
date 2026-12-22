@@ -3,15 +3,14 @@ import { ArrowIcon } from "@/components/arrow-icon";
 import { ProductGallery } from "@/components/product-gallery";
 import { SiteHeader } from "@/components/site-header";
 import { bikes, products, scooters } from "@/data/products";
-import { getCheckoutConfiguration, priceVariable } from "@/lib/commerce-config";
+import { cloverSlugs } from "@/lib/clover";
 export const dynamic = "force-dynamic";
 const cityImage = "https://images.unsplash.com/photo-1727874122663-296c3ee4e285?auto=format&fit=crop&w=1800&q=85";
 const scooterImage = "https://images.unsplash.com/photo-1736996500827-d93043d880bd?auto=format&fit=crop&w=1600&q=85";
 const directions = "https://www.google.com/maps/dir/?api=1&destination=8330+Biscayne+Blvd+Unit+A+Miami+FL";
 function Arrow() { return <span className="arrow"><ArrowIcon /></span>; }
 export default function Home() {
-  const checkout = getCheckoutConfiguration();
-  const purchasableSlugs = checkout ? products.filter((product) => /^price_[A-Za-z0-9]+$/.test(process.env[priceVariable(product.slug)] ?? "")).map((product) => product.slug) : [];
+  const purchasableSlugs = cloverSlugs();
   return <main id="top">
     <SiteHeader />
     <section className="hero" aria-labelledby="hero-title"><div className="hero-grid-lines" aria-hidden="true" /><div className="hero-copy"><p className="kicker">MIAMI / SOUTH FLORIDA <span>—</span> EST. FOR THE NEXT RIDE</p><h1 id="hero-title">Move<br /><em>different.</em></h1><p className="hero-intro">Electric bikes and scooters for the city you actually live in.</p><div className="hero-actions"><a className="button button-accent" href="#collection">Explore collection <Arrow /></a><a className="text-link light" href="#showroom">Find us in Miami <Arrow /></a></div></div><div className="hero-product" aria-label="Featured Jasion Thunder PRO electric bike"><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><span className="hero-index">01 <i>/</i> 09</span><Image src="/products/jasion-thunder-pro-hero.png" alt="Jasion Thunder PRO electric bike in blue" fill priority sizes="(max-width: 768px) 100vw, 62vw" className="hero-bike" /><div className="hero-product-label"><span>01</span><div><strong>THUNDER PRO</strong><small>Jasion / Electric bike</small></div></div></div><div className="hero-bottom"><span>01 — 09</span><span className="scroll-cue">Scroll to explore <b>↓</b></span><span>Pure electric motion</span></div></section>
