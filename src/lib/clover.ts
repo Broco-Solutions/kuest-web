@@ -38,7 +38,10 @@ async function redis(c: Config, cmd: string, key: string, ...args: string[]): Pr
 
 export async function createCloverCheckout(request: Request) {
   const c = configuration();
-  if (!c) return json({ error: "Online checkout is unavailable." }, 503);
+  if (!c) {
+    console.error("checkout_failed", { stage: "configuration", status: 503 });
+    return json({ error: "Online checkout is unavailable." }, 503);
+  }
   if (request.headers.get("origin") !== c.site) return json({ error: "Invalid origin." }, 403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return json({}, 415);
   const attempt = request.headers.get("idempotency-key") ?? "";
@@ -66,30 +69,44 @@ export async function createCloverCheckout(request: Request) {
   });
   const hash = createHash("sha256").update(JSON.stringify({ lineItems, customer })).digest("hex");
   const lock = "attempt:" + attempt;
+  // Log only fixed stage names and HTTP codes. Provider errors may contain customer data.
+  let stage = "redis_lock";
+  let cloverHttpStatus: number | null = null;
   try {
     if (!await redis(c, "SET", lock, "busy", "NX", "EX", "45")) {
+      stage = "redis_read_attempt";
       const cached = await redis(c, "GET", lock);
       if (!cached || cached === "busy") return json({ error: "Please wait before retrying." }, 409);
+      stage = "cached_session";
       const prior = JSON.parse(cached);
       if (prior.hash !== hash || await redis(c, "GET", "paid:" + prior.sessionId)) return json({}, 409);
       return json({ url: prior.url, sessionId: prior.sessionId });
     }
+    stage = "clover_request";
     const response = await fetch(c.base + "/invoicingcheckoutservice/v1/checkouts", {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
       headers: { Authorization: "Bearer " + c.key, "X-Clover-Merchant-Id": c.merchant, "Content-Type": "application/json" },
       body: JSON.stringify({ customer, tips: { enabled: false }, shoppingCart: { lineItems },
         redirectUrls: { success: c.site + "/checkout/success?session_id={CHECKOUT_SESSION_ID}", failure: c.site + "/cart" } }),
     });
+    cloverHttpStatus = response.status;
     if (!response.ok) throw new Error("Checkout unavailable");
+    stage = "clover_session";
     const { href, checkoutSessionId: sessionId } = await response.json();
     const url = new URL(href);
     if (typeof sessionId !== "string" || !id.test(sessionId) || url.protocol !== "https:" ||
       !url.hostname.endsWith(".clover.com") || url.port || url.username || url.password) throw new Error("Invalid session");
+    stage = "redis_save_order";
     const order = JSON.stringify({ items, cents: cartTotal(items), created: Date.now() });
     if (!await redis(c, "SET", "order:" + sessionId, order, "NX", "EX", "604800")) throw new Error("Duplicate session");
+    stage = "redis_save_attempt";
     await redis(c, "SET", lock, JSON.stringify({ hash, url: url.href, sessionId }), "EX", "840");
     return json({ url: url.href, sessionId });
-  } catch { return json({ error: "Unable to open checkout. Please wait a minute and retry." }, 502); }
+  } catch (error) {
+    const timeout = error instanceof Error && error.name === "TimeoutError";
+    console.error("checkout_failed", { stage, status: 502, cloverHttpStatus, timeout });
+    return json({ error: "Unable to open checkout. Please wait a minute and retry." }, 502);
+  }
 }
 
 export async function cloverWebhook(request: Request) {
